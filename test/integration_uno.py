@@ -39,11 +39,12 @@ try:
     messages = []
 
     class AcceptedDialog:
-        def __init__(self, dialog):
+        def __init__(self, dialog, titles):
             self.dialog = dialog
             self.getControl = dialog.getControl
             self.dispose = dialog.dispose
             self.accepted = False
+            self.titles = titles
 
         def execute(self):
             if self.accepted:
@@ -51,12 +52,17 @@ try:
             self.accepted = True
             self.getControl("frequency_formula").setText("=A1/1E9")
             self.getControl("magnitude_formula").setText("=10^(B1/20)")
+            if self.titles is not None:
+                for name, value in self.titles.items():
+                    self.getControl(name).setText(value)
             return 1
 
     ui_locale = module.Importer(context).locale()
     print("UI locale:", ui_locale)
 
     class TriggerTest(module.Importer):
+        titles = None
+
         def locale(self):
             return "en-US"
 
@@ -64,7 +70,7 @@ try:
             return str(sample)
 
         def create_preview_dialog(self, path, text):
-            return AcceptedDialog(super().create_preview_dialog(path, text))
+            return AcceptedDialog(super().create_preview_dialog(path, text), self.titles)
 
         def message(self, message, box_type="ERRORBOX"):
             messages.append((box_type, message))
@@ -90,6 +96,10 @@ try:
     assert (ranges[0].StartRow, ranges[0].EndRow, ranges[0].EndColumn) == (5, 3006, 1)
     embedded = chart.getEmbeddedObject()
     assert embedded.getDiagram().getDiagramType() == "com.sun.star.chart.XYDiagram"
+    assert not embedded.HasLegend
+    assert embedded.getTitle().String == "S-Parameter"
+    assert embedded.getDiagram().HasXAxisTitle and embedded.getDiagram().getXAxisTitle().String == "Frequency"
+    assert embedded.getDiagram().HasYAxisTitle and embedded.getDiagram().getYAxisTitle().String == "Magnitude"
     x_axis = embedded.getDiagram().getXAxis()
     assert x_axis.CrossoverPosition.value == "START", "x-axis is not at the bottom"
     assert x_axis.LabelPosition.value == "OUTSIDE_START"
@@ -97,8 +107,17 @@ try:
     assert abs(shape.Position.X - sheet.getCellByPosition(3, 5).Position.X) < 100
     print("UNO import OK: 3001 rows and line chart")
 
-    TriggerTest(context).trigger("import_s1p")
+    class CustomChartTest(TriggerTest):
+        titles = {"chart_title": "Reflection", "x_axis_title": "Frequency (GHz)",
+                  "y_axis_title": "Magnitude (linear)"}
+
+    CustomChartTest(context).trigger("import_s1p")
     assert charts.getCount() == 2
+    custom = charts.getByName("S1PChart2").getEmbeddedObject()
+    assert not custom.HasLegend
+    assert custom.getTitle().String == "Reflection"
+    assert custom.getDiagram().getXAxisTitle().String == "Frequency (GHz)"
+    assert custom.getDiagram().getYAxisTitle().String == "Magnitude (linear)"
     # The first block ends on row index 3006; the next one starts after a blank row.
     assert document.CurrentController.getFirstVisibleRow() == 3008, "New import is off screen"
     print("UNO second import is scrolled into view")
@@ -114,8 +133,65 @@ try:
     headers = [sheet.getCellByPosition(c, header_row).String for c in range(3)]
     assert headers == ["Frekans", "Genlik", "Faz"], headers
     newest = charts.getByName("S1PChart3").getEmbeddedObject()
-    assert newest.getTitle().String == "S1P Ölçümü"
+    assert newest.getTitle().String == "S-Parametresi"
+    assert newest.getDiagram().getXAxisTitle().String == "Frekans"
+    assert newest.getDiagram().getYAxisTitle().String == "Genlik"
+    assert not newest.HasLegend
     print("UNO Turkish import OK")
+
+    class Sample2Dialog(AcceptedDialog):
+        def execute(self):
+            if self.accepted:
+                return 0
+            self.accepted = True
+            return 1
+
+    class Sample2Test(TriggerTest):
+        def pick_file(self):
+            return str(sample.with_name("sample2.s1p"))
+
+        def create_preview_dialog(self, path, text):
+            dialog = module.Importer.create_preview_dialog(self, path, text)
+            return Sample2Dialog(dialog, None)
+
+    sample2_document = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
+    try:
+        sample2_document.CurrentController.Frame.activate()
+        messages.clear()
+        Sample2Test(context).trigger("import_s1p")
+        assert messages == [("INFOBOX", "Imported 1601 data rows.")], messages
+        sample2_sheet = sample2_document.CurrentController.ActiveSheet
+        sample2_charts = sample2_sheet.getCharts()
+        assert sample2_charts.getCount() == 1
+        sample2_range = sample2_charts.getByIndex(0).getRanges()[0]
+        assert (sample2_range.StartRow, sample2_range.EndRow, sample2_range.EndColumn) == (5, 1606, 1)
+        assert sample2_sheet.getCellByPosition(0, 6).Value == 2000000000
+        assert sample2_sheet.getCellByPosition(0, 1606).Value == 18000000000
+        sample2_document.Sheets.insertNewByName("Second", 1)
+        second_sheet = sample2_document.Sheets.getByName("Second")
+        sample2_document.CurrentController.setActiveSheet(second_sheet)
+        messages.clear()
+        Sample2Test(context).trigger("import_s1p")
+        assert messages == [("INFOBOX", "Imported 1601 data rows.")], messages
+        assert second_sheet.getCharts().getCount() == 1
+        assert sample2_sheet.getCharts().getCount() == 1
+        assert sample2_sheet.getCharts().hasByName("S1PChart1")
+        assert second_sheet.getCharts().hasByName("S1PChart2")
+        print("UNO sample2 import and chart OK")
+    finally:
+        sample2_document.close(True)
+
+    class ChartFailureTest(TriggerTest):
+        def add_chart(self, document, sheet, header_row, row_count, column_count, titles):
+            raise RuntimeError()
+
+    document.CurrentController.Frame.activate()
+    messages.clear()
+    ChartFailureTest(context).trigger("import_s1p")
+    assert len(messages) == 1 and messages[0][0] == "ERRORBOX", messages
+    assert "Import failed: RuntimeError" in messages[0][1], messages
+    assert "integration_uno.py:" in messages[0][1] and "(add_chart)" in messages[0][1], messages
+    print("UNO empty error includes exception type and location")
 
     importer = module.Importer(context)
     rows = [[1.0, -3.0], [2.0, -5.0], [3.0, -4.0]]

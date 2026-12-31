@@ -1,3 +1,6 @@
+import os
+import traceback
+
 import uno
 import unohelper
 from com.sun.star.task import XJobExecutor
@@ -63,7 +66,7 @@ class Importer(unohelper.Base, XJobExecutor):
     def create_preview_dialog(self, path, text):
         model = self.service("com.sun.star.awt.UnoControlDialogModel")
         model.PositionX, model.PositionY = 100, 60
-        model.Width, model.Height, model.Title = 300, 262, self.tr("dialog_title")
+        model.Width, model.Height, model.Title = 300, 320, self.tr("dialog_title")
 
         def add(name, kind, x, y, width, height, **properties):
             control = model.createInstance("com.sun.star.awt.UnoControl{}Model".format(kind))
@@ -89,8 +92,16 @@ class Importer(unohelper.Base, XJobExecutor):
             add(name, "NumericField", 62, y, 44, 14, Value=float(position + 1),
                 ValueMin=1.0, ValueMax=100.0, DecimalAccuracy=0, Spin=True)
             add(name + "_formula", "Edit", 112, y, 180, 14)
-        add("cancel", "Button", 164, 240, 60, 16, Label=self.tr("cancel"), PushButtonType=2)
-        add("import", "Button", 232, 240, 60, 16, Label=self.tr("import"), PushButtonType=1,
+        for position, (name, label, default) in enumerate((
+            ("chart_title", "chart_title_label", "chart_title"),
+            ("x_axis_title", "x_axis_title_label", "frequency"),
+            ("y_axis_title", "y_axis_title_label", "magnitude"),
+        )):
+            y = 240 + 18 * position
+            add("lbl_" + name, "FixedText", 8, y + 2, 100, 10, Label=self.tr(label))
+            add(name, "Edit", 112, y, 180, 14, Text=self.tr(default))
+        add("cancel", "Button", 164, 298, 60, 16, Label=self.tr("cancel"), PushButtonType=2)
+        add("import", "Button", 232, 298, 60, 16, Label=self.tr("import"), PushButtonType=1,
             DefaultButton=True)
 
         dialog = self.service("com.sun.star.awt.UnoControlDialog")
@@ -192,10 +203,14 @@ class Importer(unohelper.Base, XJobExecutor):
         ).setDataArray(tuple(table))
         return header_row
 
-    def add_chart(self, sheet, header_row, row_count, column_count):
+    def add_chart(self, document, sheet, header_row, row_count, column_count, titles):
         charts = sheet.getCharts()
+        sheets = document.getSheets()
         suffix = 1
-        while charts.hasByName("S1PChart{}".format(suffix)):
+        while any(
+            sheets.getByIndex(index).getCharts().hasByName("S1PChart{}".format(suffix))
+            for index in range(sheets.getCount())
+        ):
             suffix += 1
         name = "S1PChart{}".format(suffix)
 
@@ -218,16 +233,20 @@ class Importer(unohelper.Base, XJobExecutor):
             "com.sun.star.chart.ChartAxisLabelPosition", "OUTSIDE_START"
         )
         chart.HasMainTitle = True
-        chart.getTitle().String = self.tr("chart_title")
-        chart.HasLegend = True
+        chart.getTitle().String = titles["chart_title"]
+        diagram.HasXAxisTitle = True
+        diagram.getXAxisTitle().String = titles["x_axis_title"]
+        diagram.HasYAxisTitle = True
+        diagram.getYAxisTitle().String = titles["y_axis_title"]
+        chart.HasLegend = False
 
-    def import_text(self, document, text, delimiter, mapping, formulas):
+    def import_text(self, document, text, delimiter, mapping, formulas, titles):
         parsed = parse_touchstone_text(text, delimiter if delimiter.strip(" ") else None)
         rows = parsed["rows"]
         sheet = document.getCurrentController().getActiveSheet()
         columns = self.build_columns(rows, mapping, formulas)
         header_row = self.write_to_sheet(sheet, parsed["comments"], columns)
-        self.add_chart(sheet, header_row, len(rows), len(columns))
+        self.add_chart(document, sheet, header_row, len(rows), len(columns), titles)
         # An import appended below older data would otherwise stay off screen.
         controller = document.getCurrentController()
         controller.setFirstVisibleColumn(0)
@@ -258,6 +277,10 @@ class Importer(unohelper.Base, XJobExecutor):
                     formulas = {
                         name: dialog.getControl(name + "_formula").getText() for name in COLUMNS
                     }
+                    titles = {
+                        name: dialog.getControl(name).getText()
+                        for name in ("chart_title", "x_axis_title", "y_axis_title")
+                    }
                     try:
                         count = self.import_text(
                             document,
@@ -265,6 +288,7 @@ class Importer(unohelper.Base, XJobExecutor):
                             dialog.getControl("delimiter").getText(),
                             mapping,
                             formulas,
+                            titles,
                         )
                     except TouchstoneParseError as exc:
                         self.message(self.tr(exc.key, **exc.values))
@@ -277,7 +301,10 @@ class Importer(unohelper.Base, XJobExecutor):
             finally:
                 dialog.dispose()
         except Exception as exc:
-            self.message(self.tr("failed", error=exc))
+            frame = traceback.extract_tb(exc.__traceback__)[-1]
+            location = "{}:{} ({})".format(os.path.basename(frame.filename), frame.lineno, frame.name)
+            detail = "{}: {}".format(type(exc).__name__, exc) if str(exc) else type(exc).__name__
+            self.message(self.tr("failed", error=detail, location=location))
 
 
 g_ImplementationHelper = unohelper.ImplementationHelper()

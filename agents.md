@@ -7,21 +7,20 @@
 - Ensure compatibility with LibreOffice Calc versions available at the time of implementation.
 - Handle errors gracefully and provide meaningful feedback to the user in case of issues during import or visualization.
 
-## Phase 1
-
-### 30th December 2026
+## Properties
 
 - See *test/sample.md*
 - Lines starting with *!* and *#* will be comment lines. Those informative lines will be also stored.
 - Data columns usually separated with spaces. First column is usually *frequency* unit.
 - While importing data, a window will appear allowing the user to select the Touchstone file then again in window user examines the file content before confirming the import. Also user can change delimiter and columns mapping if necessary. Additionally within this window, user can apply normalization by built-in calc functions.
-- Normalization can be arbitary and may applied pereffered column. For example while importing user may divide first column values to 1E9 by entering =A1/1E9.
+- Normalization can be arbitrary and may applied preferred column. For example while importing user may divide first column values to 1E9 by entering =A1/1E9.
 - After confirming the import, the data will be inserted into the Calc sheet according to the specified mapping and any applied normalization.
 
 ### Line Chart Generation
 
 - After importing, immediately generate a line graph and attach it right after the last column of the imported data.
 - x-axis will placed always at the bottom of the chart.
+- Chart title and axis labels can be customized inside import dialog. Default values are S-Parameter(Title), Frequency (x-axis), Magnitude (y-axis).
 
 ### Toolbar Integration
 
@@ -34,3 +33,7 @@
 - Consider locale-specific formatting for numbers, dates, and other data representations.
 - By default extension match Libreoffice Calc locale settings for language and regional formats.
 - At first include English and Turkish translations.
+
+## Fixes
+
+- Remove legend in the generated line chart by default. [DONE]

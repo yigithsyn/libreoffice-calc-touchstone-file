@@ -5,6 +5,11 @@ Phase 1 imports `.s1p` Touchstone files into the active Calc sheet. It stores th
 mapping, optionally normalizes columns with Calc formulas, and adds a native line
 chart.
 
+The import dialog lets you customize the chart title and axis labels. Their
+English defaults are **S-Parameter**, **Frequency**, and **Magnitude**;
+defaults follow the interface language. The chart has no legend by default.
+Imports can be repeated on the same sheet or on different sheets.
+
 ## Normalization
 
 Each column (Frequency, Magnitude, Phase) has an optional formula box. `A1`, `B1`,
