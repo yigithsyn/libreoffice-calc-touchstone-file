@@ -34,6 +34,13 @@
 - By default extension match Libreoffice Calc locale settings for language and regional formats.
 - At first include English and Turkish translations.
 
+## Coding Strategy
+
+- Extension should be modular and maintainable, separating concerns such as file import, data processing, and chart generation.
+- Follow Python best practices and LibreOffice UNO API conventions.
+- Ensure that the code is well-documented and includes meaningful comments for maintainability.
+- Implement error handling and validation at each stage of the import and visualization process.
+
 ## Fixes
 
 - Remove legend in the generated line chart by default. [DONE]

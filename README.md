@@ -10,29 +10,34 @@ English defaults are **S-Parameter**, **Frequency**, and **Magnitude**;
 defaults follow the interface language. The chart has no legend by default.
 Imports can be repeated on the same sheet or on different sheets.
 
-## Normalization
+## Features
+
+### Normalization
 
 Each column (Frequency, Magnitude, Phase) has an optional formula box. `A1`, `B1`,
 `C1` mean columns 1, 2, 3 **of the file** on the current row. Calc evaluates the
 formula for every data row and the sheet receives the resulting values.
 
-| Formula | Effect |
-| --- | --- |
-| `=A1/1E9` | Hz to GHz |
-| `=10^(B1/20)` | dB to linear magnitude |
-| `=B1-$B$1` | Magnitude relative to the first point |
+| Formula         | Effect                                |
+| --------------- | ------------------------------------- |
+| `=A1/1E9`     | Hz to GHz                             |
+| `=10^(B1/20)` | dB to linear magnitude                |
+| `=B1-$B$1`    | Magnitude relative to the first point |
 
 Type formulas as you would in a Calc cell, including your locale's decimal and
 argument separators and function names (for example, Turkish Calc uses `MAK`
 for `MAX`). An empty box keeps the file values.
 
-## Languages
+### Chart Customization
+
+The import dialog allows you to set the chart title and axis labels. English defaults are **S-Parameter**, **Frequency**, and **Magnitude**. The chart has no legend by default.
+
+### Internationalization
 
 The extension follows the LibreOffice user interface language
 (`Tools > Options > Languages and Locales > General`). English and Turkish are
 included; other languages fall back to English. Imported values are stored as
-numbers, so Calc displays them with your regional settings. Data files always use
-`.` as the decimal mark, as in the Touchstone format.
+numbers, so Calc displays them with your regional settings. Data files always use `.` as the decimal mark, as in the Touchstone format.
 
 To add a language, add its texts to
 `calc-touchstone-import/pythonpath/touchstone_i18n.py`, and its titles to
@@ -40,12 +45,17 @@ To add a language, add its texts to
 
 ## Layout
 
-| Path | Content |
-| --- | --- |
-| `calc-touchstone-import/` | Extension sources (Python UNO component) |
-| `calc-touchstone-import/pythonpath/` | Modules imported by the component |
-| `test/` | Parser tests, LibreOffice integration test and sample file |
-| `build.ps1` | Builds `dist/calc-touchstone-import.oxt` |
+| Path                                   | Content                                                    |
+| -------------------------------------- | ---------------------------------------------------------- |
+| `calc-touchstone-import/`            | Extension sources (Python UNO component)                   |
+| `calc-touchstone-import/pythonpath/` | Modules imported by the component                          |
+| `test/`                              | Parser tests, LibreOffice integration test and sample file |
+| `build.ps1`                          | Builds `dist/calc-touchstone-import.oxt`                 |
+
+The UNO component handles the import dialog and worksheet updates; the parser,
+chart generation, and translations live in separate modules under `pythonpath`.
+Invalid input is reported in the import dialog, while unexpected import or chart
+errors include the exception type and location.
 
 No third-party Python packages are required.
 

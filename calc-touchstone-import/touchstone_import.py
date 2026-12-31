@@ -5,12 +5,12 @@ import uno
 import unohelper
 from com.sun.star.task import XJobExecutor
 
+from touchstone_chart import add_chart
 from touchstone_i18n import DEFAULT_LANGUAGE, translate
 from touchstone_parser import TouchstoneParseError, parse_touchstone_text
 
 
 SERVICE = "org.yigithsyn.calc.touchstone.Import"
-CHART_WIDTH, CHART_HEIGHT = 16000, 10000
 COLUMNS = ("frequency", "magnitude", "phase")
 # Scratch sheet column where formulas are evaluated, far to the right of the file data.
 FORMULA_COLUMN = 500
@@ -204,41 +204,7 @@ class Importer(unohelper.Base, XJobExecutor):
         return header_row
 
     def add_chart(self, document, sheet, header_row, row_count, column_count, titles):
-        charts = sheet.getCharts()
-        sheets = document.getSheets()
-        suffix = 1
-        while any(
-            sheets.getByIndex(index).getCharts().hasByName("S1PChart{}".format(suffix))
-            for index in range(sheets.getCount())
-        ):
-            suffix += 1
-        name = "S1PChart{}".format(suffix)
-
-        position = sheet.getCellByPosition(column_count, header_row).Position
-        rectangle = uno.createUnoStruct("com.sun.star.awt.Rectangle")
-        rectangle.X, rectangle.Y = position.X, position.Y
-        rectangle.Width, rectangle.Height = CHART_WIDTH, CHART_HEIGHT
-        data = sheet.getCellRangeByPosition(0, header_row, 1, header_row + row_count)
-        charts.addNewByName(name, rectangle, (data.getRangeAddress(),), True, True)
-
-        chart = charts.getByName(name).getEmbeddedObject()
-        diagram = chart.createInstance("com.sun.star.chart.XYDiagram")
-        chart.setDiagram(diagram)
-        diagram.SymbolType = uno.getConstantByName("com.sun.star.chart.ChartSymbolType.NONE")
-        diagram.Lines = True
-        # By default the x-axis crosses at y=0, which is the top for negative dB values.
-        x_axis = diagram.getXAxis()
-        x_axis.CrossoverPosition = uno.Enum("com.sun.star.chart.ChartAxisPosition", "START")
-        x_axis.LabelPosition = uno.Enum(
-            "com.sun.star.chart.ChartAxisLabelPosition", "OUTSIDE_START"
-        )
-        chart.HasMainTitle = True
-        chart.getTitle().String = titles["chart_title"]
-        diagram.HasXAxisTitle = True
-        diagram.getXAxisTitle().String = titles["x_axis_title"]
-        diagram.HasYAxisTitle = True
-        diagram.getYAxisTitle().String = titles["y_axis_title"]
-        chart.HasLegend = False
+        add_chart(document, sheet, header_row, row_count, column_count, titles)
 
     def import_text(self, document, text, delimiter, mapping, formulas, titles):
         parsed = parse_touchstone_text(text, delimiter if delimiter.strip(" ") else None)

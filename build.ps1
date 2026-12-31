@@ -10,6 +10,7 @@ $files = @(
     'CalcWindowState.xcu',
     'description.xml',
     'touchstone_import.py',
+    'pythonpath\touchstone_chart.py',
     'pythonpath\touchstone_i18n.py',
     'pythonpath\touchstone_parser.py'
 )

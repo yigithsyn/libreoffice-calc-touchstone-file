@@ -11,6 +11,7 @@ import uno
 sample = Path(__file__).resolve().parent / "sample.s1p"
 extension = sample.parents[1] / "calc-touchstone-import"
 sys.path.append(str(extension / "pythonpath"))
+# Import the working-tree implementation so test subclasses can intercept its UI.
 spec = importlib.util.spec_from_file_location("touchstone_import", extension / "touchstone_import.py")
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -19,6 +20,7 @@ resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.U
 context = resolver.resolve("uno:pipe,name=touchstone_test;urp;StarOffice.ComponentContext")
 manager = context.ServiceManager
 
+# Check package registration separately; the behavioral tests below use the local module.
 assert manager.createInstanceWithContext("org.yigithsyn.calc.touchstone.Import", context), \
     "Extension service is not registered"
 
@@ -38,6 +40,7 @@ try:
 
     messages = []
 
+    # Keep real UNO controls while replacing the modal interaction with scripted input.
     class AcceptedDialog:
         def __init__(self, dialog, titles):
             self.dialog = dialog
@@ -79,6 +82,7 @@ try:
     TriggerTest(context).trigger("import_s1p")
     assert messages == [("INFOBOX", "Imported 3001 data rows.")], messages
 
+    # Five source comments precede the header; the first numeric data is on row index 6.
     sheet = document.Sheets.getByIndex(0)
     assert sheet.getCellByPosition(0, 0).String.startswith("!Keysight")
     assert sheet.getCellByPosition(0, 4).String.startswith("# Hz")
@@ -103,6 +107,7 @@ try:
     x_axis = embedded.getDiagram().getXAxis()
     assert x_axis.CrossoverPosition.value == "START", "x-axis is not at the bottom"
     assert x_axis.LabelPosition.value == "OUTSIDE_START"
+    # UNO drawing positions can differ slightly from the cell anchor.
     shape = sheet.DrawPage.getByIndex(0)
     assert abs(shape.Position.X - sheet.getCellByPosition(3, 5).Position.X) < 100
     print("UNO import OK: 3001 rows and line chart")
@@ -139,48 +144,47 @@ try:
     assert not newest.HasLegend
     print("UNO Turkish import OK")
 
-    class Sample2Dialog(AcceptedDialog):
+    class UnnormalizedDialog(AcceptedDialog):
         def execute(self):
             if self.accepted:
                 return 0
             self.accepted = True
             return 1
 
-    class Sample2Test(TriggerTest):
-        def pick_file(self):
-            return str(sample.with_name("sample2.s1p"))
-
+    class UnnormalizedTest(TriggerTest):
         def create_preview_dialog(self, path, text):
             dialog = module.Importer.create_preview_dialog(self, path, text)
-            return Sample2Dialog(dialog, None)
+            return UnnormalizedDialog(dialog, None)
 
-    sample2_document = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
+    multisheet_document = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
     try:
-        sample2_document.CurrentController.Frame.activate()
+        multisheet_document.CurrentController.Frame.activate()
         messages.clear()
-        Sample2Test(context).trigger("import_s1p")
-        assert messages == [("INFOBOX", "Imported 1601 data rows.")], messages
-        sample2_sheet = sample2_document.CurrentController.ActiveSheet
-        sample2_charts = sample2_sheet.getCharts()
-        assert sample2_charts.getCount() == 1
-        sample2_range = sample2_charts.getByIndex(0).getRanges()[0]
-        assert (sample2_range.StartRow, sample2_range.EndRow, sample2_range.EndColumn) == (5, 1606, 1)
-        assert sample2_sheet.getCellByPosition(0, 6).Value == 2000000000
-        assert sample2_sheet.getCellByPosition(0, 1606).Value == 18000000000
-        sample2_document.Sheets.insertNewByName("Second", 1)
-        second_sheet = sample2_document.Sheets.getByName("Second")
-        sample2_document.CurrentController.setActiveSheet(second_sheet)
+        UnnormalizedTest(context).trigger("import_s1p")
+        assert messages == [("INFOBOX", "Imported 3001 data rows.")], messages
+        first_sheet = multisheet_document.CurrentController.ActiveSheet
+        first_charts = first_sheet.getCharts()
+        assert first_charts.getCount() == 1
+        first_range = first_charts.getByIndex(0).getRanges()[0]
+        assert (first_range.StartRow, first_range.EndRow, first_range.EndColumn) == (5, 3006, 1)
+        assert first_sheet.getCellByPosition(0, 6).Value == 500000000
+        assert first_sheet.getCellByPosition(0, 3006).Value == 19000000000
+        # Regression: Calc rejects chart names already used on another sheet.
+        multisheet_document.Sheets.insertNewByName("Second", 1)
+        second_sheet = multisheet_document.Sheets.getByName("Second")
+        multisheet_document.CurrentController.setActiveSheet(second_sheet)
         messages.clear()
-        Sample2Test(context).trigger("import_s1p")
-        assert messages == [("INFOBOX", "Imported 1601 data rows.")], messages
+        UnnormalizedTest(context).trigger("import_s1p")
+        assert messages == [("INFOBOX", "Imported 3001 data rows.")], messages
         assert second_sheet.getCharts().getCount() == 1
-        assert sample2_sheet.getCharts().getCount() == 1
-        assert sample2_sheet.getCharts().hasByName("S1PChart1")
+        assert first_sheet.getCharts().getCount() == 1
+        assert first_sheet.getCharts().hasByName("S1PChart1")
         assert second_sheet.getCharts().hasByName("S1PChart2")
-        print("UNO sample2 import and chart OK")
+        print("UNO unnormalized multi-sheet import and charts OK")
     finally:
-        sample2_document.close(True)
+        multisheet_document.close(True)
 
+    # Some UNO exceptions have no message; their type and source must still be reported.
     class ChartFailureTest(TriggerTest):
         def add_chart(self, document, sheet, header_row, row_count, column_count, titles):
             raise RuntimeError()
