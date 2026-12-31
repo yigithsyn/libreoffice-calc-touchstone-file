@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://openoffice.org/extensions/description/2006">
+  <identifier value="org.yigithsyn.calc.touchstone"/>
+  <version value="0.4.0"/>
+  <display-name><name lang="en">Calc Touchstone Import</name><name lang="tr">Calc Touchstone İçe Aktarma</name></display-name>
+</description>
