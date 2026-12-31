@@ -34,6 +34,13 @@
 - By default extension match Libreoffice Calc locale settings for language and regional formats.
 - At first include English and Turkish translations.
 
+## Documentation
+
+- Public documentation is placed under the `docs` directory in the project root.
+- It is in HTML format ready for GitHub Pages or any other static site hosting.
+- It is a single-page HTML document that provides visually simple aesthetic guidance on using the extension and its features.
+- Also some screenshots and examples are included to illustrate the usage and features of the extension.
+
 ## Coding Strategy
 
 - Extension should be modular and maintainable, separating concerns such as file import, data processing, and chart generation.

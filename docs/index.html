@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Touchstone File Importer for LibreOffice Calc</title>
+  <meta name="description" content="Import Touchstone .s1p files into LibreOffice Calc and chart them in one step.">
+  <style>
+    :root { --ink: #1c2430; --muted: #5b6676; --accent: #004586; --line: #dde3ea; --soft: #f4f7fa; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font: 16px/1.65 system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+    header { background: var(--accent); color: #fff; padding: 56px 20px 48px; text-align: center; }
+    header h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.2; }
+    header p { margin: 0 auto; max-width: 620px; opacity: .9; }
+    nav { position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--line); text-align: center; padding: 10px; }
+    nav a { display: inline-block; margin: 0 10px; color: var(--accent); text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    main { max-width: 860px; margin: 0 auto; padding: 0 20px 40px; }
+    section { padding-top: 56px; margin-top: -16px; }
+    h2 { border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+    figure { margin: 24px 0; }
+    figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--line); border-radius: 6px; }
+    figcaption { color: var(--muted); font-size: .9rem; text-align: center; margin-top: 8px; }
+    code, pre { font-family: Consolas, ui-monospace, monospace; background: var(--soft); border-radius: 4px; }
+    code { padding: 1px 5px; }
+    pre { padding: 14px; overflow-x: auto; }
+    .table { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--soft); }
+    footer { border-top: 1px solid var(--line); color: var(--muted); text-align: center; padding: 20px; font-size: .9rem; }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Touchstone File Importer for LibreOffice Calc</h1>
+    <p>Open a <code style="color: var(--ink)">.s1p</code> measurement, preview it, normalize the columns and get a chart, all inside Calc.</p>
+  </header>
+
+  <nav>
+    <a href="#install">Install</a>
+    <a href="#import">Import</a>
+    <a href="#normalize">Normalize</a>
+    <a href="#result">Result</a>
+    <a href="#languages">Languages</a>
+    <a href="#help">Troubleshooting</a>
+  </nav>
+
+  <main>
+    <section id="install">
+      <h2>Install</h2>
+      <p>The extension has no third-party Python dependencies; it runs on the Python bundled with LibreOffice. It has been tested with LibreOffice 26.8 on Windows.</p>
+      <ol>
+        <li>Get the source from <a href="https://github.com/yigithsyn/libreoffice-calc-touchstone-file">GitHub</a> and build the package in PowerShell:
+          <pre>.\build.ps1 -Force</pre></li>
+        <li>In LibreOffice, open <b>Tools &gt; Extension Manager</b>, click <b>Add</b> and choose <code>dist\calc-touchstone-import.oxt</code>.</li>
+        <li>Close every LibreOffice window, including the Quickstarter, and reopen Calc.</li>
+      </ol>
+      <p>A <b>Touchstone</b> toolbar with an <b>Import S1P</b> button appears in spreadsheets. If it is hidden, enable <b>View &gt; Toolbars &gt; Touchstone</b>.</p>
+      <figure>
+        <img src="images/toolbar.png" width="1280" height="128" alt="Calc toolbars with the Import S1P button at the left">
+        <figcaption>The <b>Import S1P</b> button in Calc.</figcaption>
+      </figure>
+    </section>
+
+    <section id="import">
+      <h2>Import a file</h2>
+      <ol>
+        <li>Open a spreadsheet and click <b>Import S1P</b>.</li>
+        <li>Select a Touchstone file. The import dialog shows its content.</li>
+        <li>Adjust the settings if needed, then click <b>Import</b>.</li>
+      </ol>
+      <figure>
+        <img src="images/import-dialog.png" width="600" height="670" alt="Import dialog with file preview, delimiter, column mapping, formulas and chart labels">
+        <figcaption>The import dialog. Here the frequency is converted from Hz to GHz and the axis labels carry units.</figcaption>
+      </figure>
+      <div class="table">
+        <table>
+          <tr><th>Setting</th><th>Meaning</th></tr>
+          <tr><td>File content</td><td>Read-only preview of the beginning of the file.</td></tr>
+          <tr><td>Delimiter</td><td>A space (default) splits on any run of spaces or tabs. Enter another character, such as <code>;</code> or <code>,</code>, for other files.</td></tr>
+          <tr><td>File column</td><td>Which column of the file is used as Frequency, Magnitude and Phase. The defaults are 1, 2 and 3. A file without a phase column can still be imported.</td></tr>
+          <tr><td>Formula</td><td>Optional normalization, see below.</td></tr>
+          <tr><td>Chart title, X-axis label, Y-axis label</td><td>Default to <b>S-Parameter</b>, <b>Frequency</b> and <b>Magnitude</b>.</td></tr>
+        </table>
+      </div>
+      <p>Lines starting with <code>!</code> or <code>#</code> are comments. They are kept above the imported table. For example:</p>
+<pre>!Keysight Technologies,N5224B,MY58421798,A.13.30.09
+!S1P File: Measurement: S22:
+# Hz S  dB   R 50
+500000000 -0.10939854 -172.09897
+506166666.66667 -0.10926056 -172.33282</pre>
+    </section>
+
+    <section id="normalize">
+      <h2>Normalize with Calc formulas</h2>
+      <p>Each column has an optional formula box. <code>A1</code>, <code>B1</code> and <code>C1</code> mean columns 1, 2 and 3 <b>of the file</b> on the current row. Calc applies the formula to every data row and the sheet receives the resulting values. An empty box keeps the file values.</p>
+      <div class="table">
+        <table>
+          <tr><th>Formula</th><th>Effect</th></tr>
+          <tr><td><code>=A1/1E9</code></td><td>Hz to GHz</td></tr>
+          <tr><td><code>=10^(B1/20)</code></td><td>dB to linear magnitude</td></tr>
+          <tr><td><code>=B1-$B$1</code></td><td>Magnitude relative to the first point</td></tr>
+        </table>
+      </div>
+      <p>Type formulas as you would in a Calc cell, using your locale's decimal and argument separators and function names (for example, Turkish Calc uses <code>MAK</code> for <code>MAX</code>). Data files themselves always use <code>.</code> as the decimal mark.</p>
+    </section>
+
+    <section id="result">
+      <h2>Result</h2>
+      <p>The sheet receives the comment lines, a header row and the data. A line chart of magnitude against frequency is placed right after the last column, with the x-axis at the bottom and no legend. It is a native Calc chart, so you can double-click it to edit it.</p>
+      <figure>
+        <img src="images/calc-result.png" width="1280" height="720" alt="Imported comment lines and data table with the line chart to their right">
+        <figcaption>The first rows of an imported sheet, exported from Calc.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/chart.png" width="1280" height="800" alt="Line chart titled S-Parameter showing magnitude in dB from 0.5 to 19 GHz">
+        <figcaption>The generated chart.</figcaption>
+      </figure>
+      <p>Importing again appends the new data below the existing content, adds its own chart and scrolls to it. You can also import into other sheets.</p>
+    </section>
+
+    <section id="languages">
+      <h2>Languages</h2>
+      <p>The extension follows the LibreOffice user interface language (<b>Tools &gt; Options &gt; Languages and Locales &gt; General</b>). English and Turkish are included; other languages fall back to English. Column headers and default chart labels are translated too. Imported values are stored as numbers, so Calc displays them with your regional settings.</p>
+    </section>
+
+    <section id="help">
+      <h2>Troubleshooting</h2>
+      <div class="table">
+        <table>
+          <tr><th>Message or symptom</th><th>What to do</th></tr>
+          <tr><td>No toolbar after installing</td><td>Restart LibreOffice including the Quickstarter, then check <b>View &gt; Toolbars &gt; Touchstone</b>.</td></tr>
+          <tr><td>Line … contains a non-numeric value / does not contain at least two data columns</td><td>Check that line in the file and the delimiter.</td></tr>
+          <tr><td>All data rows must have the same number of columns</td><td>The file has incomplete or wrapped rows. Only one-port data with a fixed column count is supported.</td></tr>
+          <tr><td>The … formula must start with '='</td><td>Add the leading <code>=</code>, or clear the box.</td></tr>
+          <tr><td>The … formula does not give a number</td><td>Check separators and function names, and the data row named in the message.</td></tr>
+          <tr><td>Import failed: … Location: …</td><td>An unexpected error. <a href="https://github.com/yigithsyn/libreoffice-calc-touchstone-file/issues">Report it</a> with the full message and, if possible, the file.</td></tr>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a href="https://github.com/yigithsyn/libreoffice-calc-touchstone-file">Source code on GitHub</a>
+  </footer>
+</body>
+</html>

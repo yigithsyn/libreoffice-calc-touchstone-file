@@ -5,6 +5,10 @@ Phase 1 imports `.s1p` Touchstone files into the active Calc sheet. It stores th
 mapping, optionally normalizes columns with Calc formulas, and adds a native line
 chart.
 
+The user guide is [docs/index.html](docs/index.html). To publish it with GitHub
+Pages, choose `Settings > Pages > Deploy from a branch`, then your branch and the
+`/docs` folder.
+
 The import dialog lets you customize the chart title and axis labels. Their
 English defaults are **S-Parameter**, **Frequency**, and **Magnitude**;
 defaults follow the interface language. The chart has no legend by default.
@@ -51,6 +55,7 @@ To add a language, add its texts to
 | `calc-touchstone-import/pythonpath/` | Modules imported by the component                          |
 | `test/`                              | Parser tests, LibreOffice integration test and sample file |
 | `build.ps1`                          | Builds `dist/calc-touchstone-import.oxt`                 |
+| `docs/`                              | User guide for GitHub Pages                                |
 
 The UNO component handles the import dialog and worksheet updates; the parser,
 chart generation, and translations live in separate modules under `pythonpath`.
